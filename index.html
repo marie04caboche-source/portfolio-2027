@@ -67,14 +67,12 @@ void main(){
  float s1=pow(max(dot(reflect(-l1,N),V),0.),72.);
  float s2=pow(max(dot(reflect(-l2,N),V),0.),110.);
  float striation=sin(vPos.x*1.9+vPos.y*2.7+uTime*.22+uSeed)*.5+.5;
- vec3 pearl=vec3(.88,.91,.94);
- vec3 hue=spectrum(.50+fres*.28+striation*.08+uSeed*.07+uTime*.012);
- hue=mix(hue,vec3(.69,.82,.96),.42);
- hue=mix(hue,vec3(.96,.75,.86),.24);
- vec3 col=mix(pearl,hue,.16+fres*.7);
- col+=vec3(1.)*(s1*.92+s2*.72);
- col+=vec3(.55,.72,.92)*fres*.24;
- col*=.98+striation*.035;
+ vec3 hue=spectrum(.50+fres*.28+striation*.12+uSeed*.07+uTime*.012);
+ hue=mix(hue,uTint,.62);
+ vec3 col=mix(uTint,hue,.48+fres*.38);
+ col+=vec3(1.)*(s1*.95+s2*.78);
+ col+=uTint*fres*.38;
+ col*=.86+striation*.22;
  float alpha=uOpacity*(.58+fres*.34+s1*.18+s2*.12);
  gl_FragColor=vec4(col,clamp(alpha,.12,.98));
  #include <tonemapping_fragment>
@@ -148,8 +146,14 @@ function animate(){
  camera.position.y+=(pointer.y*.18-camera.position.y)*.018;
  camera.lookAt(0,0,0);
  forms.forEach((m,i)=>{
- m.material.uniforms.uTime.value=reduced?0:t;m.material.uniforms.uPointer.value.copy(pointer);
- if(m!==dragged){m.rotation.z=reduced?0:Math.sin(t*.12+m.userData.phase)*.018;m.position.y+=( ((i===0?0:.12)+Math.sin(t*.16+m.userData.phase)*.055)-m.position.y)*.012}
+ if(m.material.uniforms){
+  m.material.uniforms.uTime.value=reduced?0:t;
+  m.material.uniforms.uPointer.value.copy(pointer);
+ }
+ if(m!==dragged){
+  m.rotation.z+=((m.userData.homeRotZ||0)+(reduced?0:Math.sin(t*.12+m.userData.phase)*.025)-m.rotation.z)*.012;
+  m.position.y+=((m.userData.homeY||0)+(reduced?0:Math.sin(t*.16+m.userData.phase)*.055)-m.position.y)*.012;
+ }
  });
  renderer.render(scene,camera);
 }
