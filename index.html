@@ -57,7 +57,7 @@ void main(){
  gl_Position=projectionMatrix*mv;
 }`;
 const fragmentShader=`
-uniform float uTime;uniform float uSeed;uniform float uOpacity;
+uniform float uTime;uniform float uSeed;uniform float uOpacity;uniform vec3 uTint;
 varying vec3 vNormal;varying vec3 vView;varying vec3 vPos;varying vec2 vUv;
 vec3 spectrum(float x){return .5+.5*cos(6.28318*(x+vec3(0.,.32,.66)));}
 void main(){
@@ -80,13 +80,13 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
-function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns=1.0,vertical=1.0}){
+function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns=1.0,vertical=1.0,length=8.5,rotation=0,tint=[.2,.7,1]}){
  const segments=300,across=48,positions=[],uvs=[],indices=[];
  for(let i=0;i<=segments;i++){
-  const u=i/segments, x=(u-.5)*13.2;
+  const u=i/segments, x=(u-.5)*length;
   const envelope=Math.sin(Math.PI*u);
   const centerY=Math.sin(u*Math.PI*2*turns+phase)*vertical*.82+Math.sin(u*Math.PI*4+phase*.6)*.28;
-  const dx=1,dy=(Math.PI*2*turns*vertical*Math.cos(u*Math.PI*2*turns+phase)+Math.PI*4*.28*Math.cos(u*Math.PI*4+phase*.6))/13.2;
+  const dx=1,dy=(Math.PI*2*turns*vertical*Math.cos(u*Math.PI*2*turns+phase)+Math.PI*4*.28*Math.cos(u*Math.PI*4+phase*.6))/length;
   const len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
   const w=width*(.72+.28*Math.sin(Math.PI*u))*(.82+.18*Math.sin(u*19+phase));
   for(let j=0;j<=across;j++){
@@ -101,15 +101,16 @@ function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
- const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uSeed:{value:seed},uPointer:{value:new THREE.Vector2()},uOpacity:{value:opacity}},vertexShader,fragmentShader,transparent:true,side:THREE.DoubleSide,depthWrite:false});
- const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.userData.phase=phase;mesh.userData.seed=seed;scene.add(mesh);return mesh;
+ const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uSeed:{value:seed},uPointer:{value:new THREE.Vector2()},uOpacity:{value:opacity},uTint:{value:new THREE.Color(...tint)}},vertexShader,fragmentShader,transparent:true,side:THREE.DoubleSide,depthWrite:false});
+ const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;scene.add(mesh);return mesh;
 }
 // A few continuous, wide liquid folds. Their edges leave the frame on purpose.
 const forms=[
- makeRibbon({seed:.4,width:1.55,opacity:.94,phase:.35,scale:[1.18,1.28,1],offset:[-.15,.0,.35],turns:1.15,vertical:1.15}),
- makeRibbon({seed:2.1,width:1.05,opacity:.82,phase:2.4,scale:[1.12,1.08,1],offset:[.1,.12,.05],turns:1.0,vertical:.9}),
- makeRibbon({seed:4.7,width:.82,opacity:.75,phase:4.3,scale:[1.18,1.12,1],offset:[-.25,-.1,-.55],turns:1.35,vertical:.72}),
- makeRibbon({seed:7.3,width:.55,opacity:.7,phase:5.7,scale:[1.2,1.0,1],offset:[.05,.05,-1.15],turns:.8,vertical:1.1})
+ makeRibbon({seed:.4,width:1.55,opacity:.98,phase:.35,scale:[1.05,1.08,1],offset:[-1.0,.2,.55],turns:1.2,vertical:1.15,length:8.8,rotation:-.38,tint:[.1,.38,1]}),
+ makeRibbon({seed:2.1,width:1.0,opacity:.92,phase:2.4,scale:[.95,1.0,1],offset:[2.2,1.25,.25],turns:.85,vertical:.9,length:6.4,rotation:1.05,tint:[.9,.12,.58]}),
+ makeRibbon({seed:4.7,width:.92,opacity:.9,phase:4.3,scale:[1.05,1.0,1],offset:[1.25,-1.45,.05],turns:1.35,vertical:.72,length:7.2,rotation:-.82,tint:[.05,.82,.72]}),
+ makeRibbon({seed:7.3,width:.72,opacity:.92,phase:5.7,scale:[.92,1.0,1],offset:[-3.1,-1.0,-.55],turns:.8,vertical:1.1,length:5.5,rotation:.72,tint:[.72,.12,.95]}),
+ makeRibbon({seed:9.1,width:.58,opacity:.88,phase:1.7,scale:[1.0,.9,1],offset:[-.15,2.1,-.95],turns:1.4,vertical:.75,length:6.2,rotation:-.12,tint:[1,.48,.06]})
 ];
 const light=new THREE.AmbientLight(0xffffff,1.1);scene.add(light);
 const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,6,8);scene.add(key);
