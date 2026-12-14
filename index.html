@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#030309">
 <title>Marie Caboche — Portfolio</title>
 <style>
 :root{color-scheme:dark;background:#05050a}
@@ -13,18 +13,43 @@ body{font-family:Arial,sans-serif}
 #hero{position:relative;width:100%;height:100%;min-height:480px;overflow:hidden;background:#05050a;isolation:isolate}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
-.fallback{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none;background:
- radial-gradient(ellipse 52% 85% at 8% 12%,rgba(16,56,255,.62),transparent 68%),
- radial-gradient(ellipse 44% 72% at 92% 18%,rgba(142,25,255,.54),transparent 68%),
- radial-gradient(ellipse 58% 64% at 72% 100%,rgba(0,203,255,.48),transparent 70%),
- radial-gradient(ellipse 38% 58% at 20% 88%,rgba(255,73,28,.46),transparent 70%),
- radial-gradient(ellipse 32% 45% at 52% 42%,rgba(255,30,145,.32),transparent 72%),#05050a}
-.fallback:before,.fallback:after{content:"";position:absolute;pointer-events:none;border-radius:48% 52% 62% 38% / 42% 48% 52% 58%;filter:blur(2px);mix-blend-mode:screen}
-.fallback:before{width:72vw;height:34vw;min-width:440px;min-height:240px;left:8%;top:20%;transform:rotate(-26deg);border:26px solid rgba(190,220,255,.72);box-shadow:inset 0 0 38px rgba(80,145,255,.8),0 0 0 18px rgba(36,90,255,.46),0 0 0 48px rgba(255,35,155,.32),0 0 70px 20px rgba(80,150,255,.65)}
-.fallback:after{width:46vw;height:62vw;min-width:280px;min-height:360px;right:-4%;bottom:-30%;transform:rotate(34deg);border:22px solid rgba(160,245,255,.72);box-shadow:inset 0 0 42px rgba(0,190,255,.8),0 0 0 20px rgba(130,50,255,.48),0 0 0 50px rgba(255,100,30,.3),0 0 80px 24px rgba(0,190,255,.65)}
+.fallback{display:block;position:absolute;inset:-8%;overflow:hidden;pointer-events:none;
+ background:
+  radial-gradient(ellipse 42% 58% at 12% 18%,rgba(0,55,255,.62),transparent 72%),
+  radial-gradient(ellipse 38% 62% at 86% 12%,rgba(128,18,255,.48),transparent 70%),
+  radial-gradient(ellipse 58% 48% at 68% 88%,rgba(0,196,255,.42),transparent 72%),
+  radial-gradient(ellipse 34% 52% at 22% 90%,rgba(255,66,35,.38),transparent 72%),
+  radial-gradient(ellipse 38% 40% at 52% 48%,rgba(255,20,145,.24),transparent 72%),
+  radial-gradient(ellipse 75% 65% at 50% 50%,rgba(26,22,58,.28),transparent 78%),
+  #030309;
+}
+.fallback:before,.fallback:after{content:"";position:absolute;inset:-18%;pointer-events:none;will-change:transform,filter}
+.fallback:before{
+ background:
+  radial-gradient(ellipse 28% 58% at 18% 42%,rgba(0,92,255,.8),transparent 72%),
+  radial-gradient(ellipse 24% 54% at 78% 30%,rgba(188,24,255,.7),transparent 72%),
+  radial-gradient(ellipse 32% 42% at 62% 76%,rgba(0,220,255,.62),transparent 74%),
+  radial-gradient(ellipse 20% 38% at 35% 78%,rgba(255,70,35,.48),transparent 72%);
+ filter:blur(48px) saturate(1.45);
+ mix-blend-mode:screen;
+ animation:auroraDrift 24s ease-in-out infinite alternate;
+}
+.fallback:after{
+ inset:0;
+ background:
+  linear-gradient(116deg,transparent 12%,rgba(80,125,255,.12) 28%,transparent 42%),
+  linear-gradient(66deg,transparent 38%,rgba(255,45,177,.13) 52%,transparent 68%),
+  linear-gradient(166deg,transparent 34%,rgba(0,225,255,.13) 48%,transparent 64%),
+  radial-gradient(ellipse 70% 22% at 50% 52%,rgba(196,211,255,.13),transparent 72%);
+ filter:blur(26px);
+ mix-blend-mode:screen;
+ animation:lightShift 18s ease-in-out infinite alternate;
+}
+@keyframes auroraDrift{0%{transform:translate3d(-3%,2%,0) rotate(-5deg) scale(1.02)}50%{transform:translate3d(2%,-2%,0) rotate(3deg) scale(1.1)}100%{transform:translate3d(4%,3%,0) rotate(-2deg) scale(1.04)}}
+@keyframes lightShift{0%{transform:translateX(-2%) scale(1);opacity:.65}100%{transform:translateX(2%) scale(1.08);opacity:1}}
 #scene{z-index:2;background:transparent}
 .grain{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.13;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E")}
-@media(prefers-reduced-motion:reduce){canvas{cursor:default}}</style>
+@media(prefers-reduced-motion:reduce){canvas{cursor:default}.fallback:before,.fallback:after{animation:none}}</style>
 </head>
 <body>
 <main id="hero" aria-label="Composition abstraite interactive">
@@ -125,26 +150,6 @@ const forms=[
  makeRibbon({seed:7.3,width:.72,opacity:.92,phase:5.7,scale:[.92,1.0,1],offset:[-3.1,-1.0,-.55],turns:.8,vertical:1.1,length:5.5,rotation:.72,tint:[.72,.12,.95]}),
  makeRibbon({seed:9.1,width:.58,opacity:.88,phase:1.7,scale:[1.0,.9,1],offset:[-.15,2.1,-.95],turns:1.4,vertical:.75,length:6.2,rotation:-.12,tint:[1,.48,.06]})
 ];
-// Different silhouettes break up the ribbons: a folded knot, a soft irregular pebble and a floating ring.
-function addAccent(geometry,color,position,scale,rotation){
- const material=new THREE.MeshPhysicalMaterial({color,metalness:.42,roughness:.12,clearcoat:1,clearcoatRoughness:.035,iridescence:1,iridescenceIOR:1.65,iridescenceThicknessRange:[120,780],emissive:color,emissiveIntensity:.16});
- const mesh=new THREE.Mesh(geometry,material);
- mesh.position.set(...position);mesh.scale.set(...scale);mesh.rotation.set(...rotation);
- mesh.userData.homeY=mesh.position.y;mesh.userData.homeRotZ=mesh.rotation.z;mesh.userData.phase=position[0]*.7+position[1];
- scene.add(mesh);forms.push(mesh);return mesh;
-}
-const pebbleGeo=new THREE.IcosahedronGeometry(1,5);
-const pebblePos=pebbleGeo.attributes.position;
-for(let i=0;i<pebblePos.count;i++){
- const x=pebblePos.getX(i),y=pebblePos.getY(i),z=pebblePos.getZ(i);
- const f=1+.13*Math.sin(x*5+y*3)*Math.cos(z*4+y*2);
- pebblePos.setXYZ(i,x*f,y*f,z*f);
-}
-pebbleGeo.computeVertexNormals();
-addAccent(pebbleGeo,0x24c8e8,[-3.65,1.9,.75],[.72,.9,.42],[.3,.2,-.55]);
-addAccent(new THREE.TorusKnotGeometry(.72,.19,180,24,2,3),0xff39a8,[3.55,.25,.9],[.85,.85,.58],[.8,.2,.4]);
-addAccent(new THREE.TorusGeometry(.78,.16,32,100),0xc4f51b,[.05,-2.35,.8],[1.0,.62,.48],[1.0,.4,-.45]);
-addAccent(new THREE.OctahedronGeometry(.82,2),0x8c4bff,[-2.8,-2.05,.55],[.75,1.1,.55],[.5,.4,.25]);
 const light=new THREE.AmbientLight(0xffffff,1.1);scene.add(light);
 const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,6,8);scene.add(key);
 const fill=new THREE.DirectionalLight(0xc9dfff,1.25);fill.position.set(5,-3,5);scene.add(fill);
