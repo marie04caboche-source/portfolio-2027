@@ -102,7 +102,7 @@ function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns
  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
  const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uSeed:{value:seed},uPointer:{value:new THREE.Vector2()},uOpacity:{value:opacity},uTint:{value:new THREE.Color(...tint)}},vertexShader,fragmentShader,transparent:true,side:THREE.DoubleSide,depthWrite:false});
- const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;scene.add(mesh);return mesh;
+ const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;mesh.userData.homeY=mesh.position.y;scene.add(mesh);return mesh;
 }
 // A few continuous, wide liquid folds. Their edges leave the frame on purpose.
 const forms=[
@@ -112,6 +112,26 @@ const forms=[
  makeRibbon({seed:7.3,width:.72,opacity:.92,phase:5.7,scale:[.92,1.0,1],offset:[-3.1,-1.0,-.55],turns:.8,vertical:1.1,length:5.5,rotation:.72,tint:[.72,.12,.95]}),
  makeRibbon({seed:9.1,width:.58,opacity:.88,phase:1.7,scale:[1.0,.9,1],offset:[-.15,2.1,-.95],turns:1.4,vertical:.75,length:6.2,rotation:-.12,tint:[1,.48,.06]})
 ];
+// Different silhouettes break up the ribbons: a folded knot, a soft irregular pebble and a floating ring.
+function addAccent(geometry,color,position,scale,rotation){
+ const material=new THREE.MeshPhysicalMaterial({color,metalness:.58,roughness:.19,clearcoat:1,clearcoatRoughness:.08,iridescence:1,iridescenceIOR:1.65,iridescenceThicknessRange:[180,620]});
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.position.set(...position);mesh.scale.set(...scale);mesh.rotation.set(...rotation);
+ mesh.userData.homeY=mesh.position.y;mesh.userData.phase=position[0]*.7+position[1];
+ scene.add(mesh);forms.push(mesh);return mesh;
+}
+const pebbleGeo=new THREE.IcosahedronGeometry(1,5);
+const pebblePos=pebbleGeo.attributes.position;
+for(let i=0;i<pebblePos.count;i++){
+ const x=pebblePos.getX(i),y=pebblePos.getY(i),z=pebblePos.getZ(i);
+ const f=1+.13*Math.sin(x*5+y*3)*Math.cos(z*4+y*2);
+ pebblePos.setXYZ(i,x*f,y*f,z*f);
+}
+pebbleGeo.computeVertexNormals();
+addAccent(pebbleGeo,0x24c8e8,[-3.65,1.9,.75],[.72,.9,.42],[.3,.2,-.55]);
+addAccent(new THREE.TorusKnotGeometry(.72,.19,180,24,2,3),0xff39a8,[3.55,.25,.9],[.85,.85,.58],[.8,.2,.4]);
+addAccent(new THREE.TorusGeometry(.78,.16,32,100),0xc4f51b,[.05,-2.35,.8],[1.0,.62,.48],[1.0,.4,-.45]);
+addAccent(new THREE.OctahedronGeometry(.82,2),0x8c4bff,[-2.8,-2.05,.55],[.75,1.1,.55],[.5,.4,.25]);
 const light=new THREE.AmbientLight(0xffffff,1.1);scene.add(light);
 const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,6,8);scene.add(key);
 const fill=new THREE.DirectionalLight(0xc9dfff,1.25);fill.position.set(5,-3,5);scene.add(fill);
