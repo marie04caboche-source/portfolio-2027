@@ -50,8 +50,8 @@ camera.position.set(0,0,11.8);
 const clock=new THREE.Clock();
 const pointer=new THREE.Vector2(),target=new THREE.Vector2();
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
-const hitPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3();
-let dragged=null,dragPointerId=null;
+const hitPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3(),worldPoint=new THREE.Vector3();
+let dragged=null,dragPointerId=null,hovered=null;
 const vertexShader=`
 uniform float uTime; uniform float uSeed; uniform vec2 uPointer;
 varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; varying vec2 vUv;
@@ -122,7 +122,7 @@ const forms=[
 ];
 // Different silhouettes break up the ribbons: a folded knot, a soft irregular pebble and a floating ring.
 function addAccent(geometry,color,position,scale,rotation){
- const material=new THREE.MeshPhysicalMaterial({color,metalness:.58,roughness:.19,clearcoat:1,clearcoatRoughness:.08,iridescence:1,iridescenceIOR:1.65,iridescenceThicknessRange:[180,620]});
+ const material=new THREE.MeshPhysicalMaterial({color,metalness:.42,roughness:.12,clearcoat:1,clearcoatRoughness:.035,iridescence:1,iridescenceIOR:1.65,iridescenceThicknessRange:[120,780],emissive:color,emissiveIntensity:.16});
  const mesh=new THREE.Mesh(geometry,material);
  mesh.position.set(...position);mesh.scale.set(...scale);mesh.rotation.set(...rotation);
  mesh.userData.homeY=mesh.position.y;mesh.userData.homeRotZ=mesh.rotation.z;mesh.userData.phase=position[0]*.7+position[1];
@@ -145,8 +145,35 @@ const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,6,8);scen
 const fill=new THREE.DirectionalLight(0xc9dfff,1.25);fill.position.set(5,-3,5);scene.add(fill);
 const rim=new THREE.DirectionalLight(0xffd9eb,1.0);rim.position.set(0,4,-5);scene.add(rim);
 function onPointer(e){const r=canvas.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1))}
-canvas.addEventListener('pointermove',onPointer);
-canvas.addEventListener('pointerleave',()=>target.set(0,0));
+function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));}
+function pick(e){
+ setNdc(e);raycaster.setFromCamera(ndc,camera);
+ const hits=raycaster.intersectObjects(forms,false);
+ return hits.length?hits[0]:null;
+}
+canvas.addEventListener('pointerdown',e=>{
+ const hit=pick(e);if(!hit)return;
+ dragged=hit.object;dragPointerId=e.pointerId;canvas.setPointerCapture(e.pointerId);
+ dragPlane.set(new THREE.Vector3(0,0,1),-hit.point.z);
+ raycaster.ray.intersectPlane(dragPlane,worldPoint);
+ dragOffset.copy(dragged.position).sub(worldPoint);
+ dragged.userData.dragScale=dragged.scale.clone();
+});
+canvas.addEventListener('pointermove',e=>{
+ onPointer(e);const hit=pick(e);hovered=hit?hit.object:null;
+ if(dragged&&e.pointerId===dragPointerId){
+  raycaster.ray.intersectPlane(dragPlane,worldPoint);
+  dragged.position.copy(worldPoint.add(dragOffset));
+ }
+ canvas.style.cursor=dragged?'grabbing':hovered?'grab':'default';
+});
+function release(e){
+ if(dragged&&(!e||e.pointerId===dragPointerId)){dragged=null;dragPointerId=null;}
+}
+canvas.addEventListener('pointerup',release);
+canvas.addEventListener('pointercancel',release);
+canvas.addEventListener('lostpointercapture',release);
+canvas.addEventListener('pointerleave',()=>{if(!dragged){target.set(0,0);hovered=null;canvas.style.cursor='default';}});
 function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.position.z=w<700?14.4:11.8;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<700?1.35:1.8))}
 new ResizeObserver(resize).observe(host);
 function animate(){
@@ -160,10 +187,15 @@ function animate(){
   m.material.uniforms.uTime.value=reduced?0:t;
   m.material.uniforms.uPointer.value.copy(pointer);
  }
+ const active=m===dragged||m===hovered;
+ const base=m.userData.baseScale||(m.userData.baseScale=m.scale.clone());
+ const factor=m===dragged?1.12:active?1.07:1;
+ m.scale.lerp(base.clone().multiplyScalar(factor),.12);
  if(m!==dragged){
-  m.rotation.z+=((m.userData.homeRotZ||0)+(reduced?0:Math.sin(t*.12+m.userData.phase)*.025)-m.rotation.z)*.012;
-  m.position.y+=((m.userData.homeY||0)+(reduced?0:Math.sin(t*.16+m.userData.phase)*.055)-m.position.y)*.012;
+  m.rotation.z+=((m.userData.homeRotZ||0)+(reduced?0:Math.sin(t*.12+m.userData.phase)*.025+(active?.12:0))-m.rotation.z)*.045;
+  m.position.y+=((m.userData.homeY||0)+(reduced?0:Math.sin(t*.16+m.userData.phase)*.055)-m.position.y)*.025;
  }
+ if(m.material.emissive){m.material.emissiveIntensity+=(active?.48:.16-m.material.emissiveIntensity)*.12;}
  });
  renderer.render(scene,camera);
 }
