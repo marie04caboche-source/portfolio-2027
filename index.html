@@ -151,19 +151,42 @@ function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns
 }
 // A few continuous, wide liquid folds. Their edges leave the frame on purpose.
 const forms=[
- makeRibbon({seed:.4,width:1.55,opacity:.98,phase:.35,scale:[1.05,1.08,1],offset:[-1.0,.2,.55],turns:1.2,vertical:1.15,length:8.8,rotation:-.38,tint:[.1,.38,1]}),
- makeRibbon({seed:2.1,width:1.0,opacity:.92,phase:2.4,scale:[.95,1.0,1],offset:[2.2,1.25,.25],turns:.85,vertical:.9,length:6.4,rotation:1.05,tint:[.9,.12,.58]}),
- makeRibbon({seed:4.7,width:.92,opacity:.9,phase:4.3,scale:[1.05,1.0,1],offset:[1.25,-1.45,.05],turns:1.35,vertical:.72,length:7.2,rotation:-.82,tint:[.05,.82,.72]}),
- makeRibbon({seed:7.3,width:.72,opacity:.92,phase:5.7,scale:[.92,1.0,1],offset:[-3.1,-1.0,-.55],turns:.8,vertical:1.1,length:5.5,rotation:.72,tint:[.72,.12,.95]}),
- makeRibbon({seed:9.1,width:.58,opacity:.88,phase:1.7,scale:[1.0,.9,1],offset:[-.15,2.1,-.95],turns:1.4,vertical:.75,length:6.2,rotation:-.12,tint:[1,.48,.06]})
+ makeRibbon({seed:.4,width:1.38,opacity:.98,phase:.35,scale:[1.02,1.05,1],offset:[-1.75,.05,.62],turns:.92,vertical:1.0,length:7.9,rotation:-.48,tint:[.1,.38,1]}),
+ makeRibbon({seed:2.1,width:.96,opacity:.94,phase:2.4,scale:[.96,1.0,1],offset:[2.05,1.25,.28],turns:.72,vertical:.82,length:6.1,rotation:.92,tint:[.9,.12,.58]}),
+ makeRibbon({seed:4.7,width:.88,opacity:.92,phase:4.3,scale:[1.02,.98,1],offset:[.8,-1.65,.08],turns:1.02,vertical:.66,length:6.9,rotation:-.72,tint:[.05,.82,.72]})
 ];
-// Atmospheric folds: decorative background layers, deliberately excluded from pointer picking.
-const ambientForms=[
- makeRibbon({seed:12.4,width:.34,opacity:.32,phase:1.2,scale:[1.5,.72,1],offset:[-.4,1.7,-2.35],turns:.72,vertical:.52,length:10.8,rotation:-.2,tint:[.16,.42,1]}),
- makeRibbon({seed:15.8,width:.27,opacity:.26,phase:3.8,scale:[1.55,.8,1],offset:[1.2,-1.9,-2.7],turns:1.05,vertical:.42,length:11.2,rotation:.16,tint:[.05,.8,1]}),
- makeRibbon({seed:18.2,width:.22,opacity:.3,phase:5.1,scale:[1.3,.7,1],offset:[-2.8,-.1,-2.1],turns:.62,vertical:.6,length:9.6,rotation:.42,tint:[.72,.12,.95]})
+// Rough chrome fragments: vertical, folded metal sheets at the far sides.
+// They drift gently but are intentionally not included in pointer picking.
+function makeMetalFragment({seed,x,y,z,width,height,rotation=0,tint=0x9ca9bf}){
+ const rows=34,cols=18,positions=[],indices=[];
+ for(let iy=0;iy<=rows;iy++){
+  const v=iy/rows,yy=(v-.5)*height;
+  const taper=.42+.58*Math.pow(Math.sin(Math.PI*v),.55);
+  for(let ix=0;ix<=cols;ix++){
+   const u=ix/cols*2-1;
+   const edge=Math.sin(v*8.2+seed)*.12+Math.sin(v*17.1+seed*2)*.07;
+   const xx=u*width*.5*taper+edge;
+   const crumple=Math.sin(u*8.5+v*12+seed)*.16+Math.cos(u*15-v*9+seed)*.085;
+   const zz=crumple+Math.sin(v*21+u*5+seed)*.08+Math.pow(Math.abs(u),2)*.18;
+   positions.push(xx,yy,zz);
+   if(iy<rows&&ix<cols){const a=iy*(cols+1)+ix,b=a+cols+1;indices.push(a,b,a+1,b,b+1,a+1);}
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setIndex(indices);geo.computeVertexNormals();
+ const mat=new THREE.MeshPhysicalMaterial({color:tint,metalness:.78,roughness:.24,clearcoat:1,clearcoatRoughness:.16,side:THREE.DoubleSide});
+ const mesh=new THREE.Mesh(geo,mat);
+ mesh.position.set(x,y,z);mesh.rotation.z=rotation;
+ mesh.userData.floatHome=mesh.position.clone();mesh.userData.floatRotation=rotation;mesh.userData.seed=seed;
+ scene.add(mesh);return mesh;
+}
+const metalFragments=[
+ makeMetalFragment({seed:2.3,x:-5.15,y:.1,z:-1.8,width:1.2,height:4.9,rotation:-.13,tint:0x9eacc2}),
+ makeMetalFragment({seed:5.7,x:5.25,y:-.25,z:-2.0,width:1.0,height:4.5,rotation:.16,tint:0xb8a9c8}),
+ makeMetalFragment({seed:8.1,x:-4.65,y:-2.15,z:-2.25,width:.72,height:2.6,rotation:.22,tint:0x7d9cae}),
+ makeMetalFragment({seed:11.4,x:4.75,y:2.15,z:-2.3,width:.78,height:2.9,rotation:-.2,tint:0x9b8cb9})
 ];
-ambientForms.forEach((m,i)=>{m.userData.ambientIndex=i;m.userData.ambientHome=m.position.clone();m.userData.ambientRotation=m.rotation.z;});
 const light=new THREE.AmbientLight(0xffffff,1.1);scene.add(light);
 const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,6,8);scene.add(key);
 const fill=new THREE.DirectionalLight(0xc9dfff,1.25);fill.position.set(5,-3,5);scene.add(fill);
@@ -207,13 +230,13 @@ function animate(){
  camera.position.x+=(pointer.x*.28-camera.position.x)*.018;
  camera.position.y+=(pointer.y*.18-camera.position.y)*.018;
  camera.lookAt(0,0,0);
- ambientForms.forEach((m,i)=>{
-  if(m.material.uniforms){m.material.uniforms.uTime.value=reduced?0:t*.42+i*1.7;m.material.uniforms.uHoverAmount.value=0;}
+ metalFragments.forEach((m,i)=>{
   if(!reduced){
-   const p=m.userData.ambientHome;
-   m.position.x=p.x+Math.sin(t*.13+i*2.1)*.22;
-   m.position.y=p.y+Math.cos(t*.17+i*1.4)*.16;
-   m.rotation.z=m.userData.ambientRotation+Math.sin(t*.11+i)*.035;
+   const p=m.userData.floatHome,seed=m.userData.seed;
+   m.position.x=p.x+Math.sin(t*.16+seed)*.12;
+   m.position.y=p.y+Math.cos(t*.19+seed*1.3)*.17;
+   m.rotation.z=m.userData.floatRotation+Math.sin(t*.12+seed)*.018;
+   m.rotation.y=Math.sin(t*.14+seed)*.035;
   }
  });
  forms.forEach((m,i)=>{
