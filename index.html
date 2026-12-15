@@ -96,7 +96,7 @@ camera.position.set(0,0,11.8);
 const clock=new THREE.Clock();
 // Procedural liquid-gradient background: fine flowing striations, warped neon fields,
 // and a deliberately darker central zone reserved for the portfolio title.
-const bgUniforms={uTime:{value:0},uAspect:{value:host.clientWidth/host.clientHeight},uPointer:{value:new THREE.Vector2()}};
+const bgUniforms={uTime:{value:0},uAspect:{value:host.clientWidth/host.clientHeight},uPointer:{value:new THREE.Vector2()}};\nhost.addEventListener('pointermove',e=>{const r=host.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));});\nhost.addEventListener('pointerleave',()=>target.set(0,0));
 const bgVertex=`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 const archiveBgFragment=`
 uniform float uTime;uniform float uAspect;uniform vec2 uPointer;varying vec2 vUv;
@@ -335,7 +335,7 @@ function resize(){const w=host.clientWidth,h=host.clientHeight;bgUniforms.uAspec
 new ResizeObserver(resize).observe(host);new ResizeObserver(resize).observe(labStage);resize();
 function animate(){
  requestAnimationFrame(animate);const t=clock.getElapsedTime();
- pointer.lerp(target,.035);bgUniforms.uTime.value=reduced?0:t;bgUniforms.uPointer.value.copy(pointer);
+ pointer.lerp(target,.035);bgUniforms.uTime.value=reduced?0:t;bgUniforms.uPointer.value.copy(pointer);archiveBgUniforms.uTime.value=reduced?0:t;archiveBgUniforms.uPointer.value.copy(pointer);
  camera.position.x+=(pointer.x*.28-camera.position.x)*.018;
  camera.position.y+=(pointer.y*.18-camera.position.y)*.018;
  camera.lookAt(0,0,0);
