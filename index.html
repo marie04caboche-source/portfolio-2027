@@ -8,9 +8,9 @@
 <style>
 :root{color-scheme:dark;background:#05050a}
 *{box-sizing:border-box}
-html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#05050a}
+html,body{width:100%;min-height:100%;margin:0;overflow-x:hidden;overflow-y:auto;background:#05050a;scroll-behavior:smooth}
 body{font-family:Arial,sans-serif}
-#hero{position:relative;width:100%;height:100%;min-height:480px;overflow:hidden;background:#05050a;isolation:isolate}
+#hero{position:relative;width:100%;height:100vh;min-height:560px;overflow:hidden;background:#05050a;isolation:isolate}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 .fallback{display:block;position:absolute;inset:-8%;overflow:hidden;pointer-events:none;
@@ -55,6 +55,16 @@ canvas:active{cursor:grabbing}
 @keyframes auroraDrift{0%{transform:translate3d(-3%,2%,0) rotate(-5deg) scale(1.02)}50%{transform:translate3d(2%,-2%,0) rotate(3deg) scale(1.1)}100%{transform:translate3d(4%,3%,0) rotate(-2deg) scale(1.04)}}
 @keyframes lightShift{0%{transform:translateX(-2%) scale(1);opacity:.65}100%{transform:translateX(2%) scale(1.08);opacity:1}}
 #scene{z-index:2;background:transparent}
+#form-lab{position:relative;min-height:760px;padding:clamp(72px,10vw,140px) clamp(22px,6vw,96px) 72px;background:radial-gradient(ellipse at 50% 45%,#11101b 0%,#08080e 48%,#040408 100%);overflow:hidden;border-top:1px solid rgba(255,255,255,.08)}
+#form-lab:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 65%,rgba(54,48,90,.16),transparent 60%)}
+.lab-heading{position:relative;z-index:2;max-width:1200px;margin:0 auto 34px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;color:#f1eef7;font-family:Arial,sans-serif}
+.lab-kicker{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#a49bb9;margin:0 0 14px}
+.lab-heading h2{font-size:clamp(30px,5vw,62px);font-weight:400;letter-spacing:-.055em;line-height:.98;margin:0}
+.lab-note{max-width:240px;color:#918c9d;font-size:12px;line-height:1.6;margin:0 0 4px}
+.lab-stage{position:relative;z-index:1;max-width:1400px;height:min(62vw,560px);min-height:390px;margin:0 auto;border:1px solid rgba(255,255,255,.075);background:radial-gradient(ellipse at 50% 50%,rgba(28,24,44,.5),rgba(4,4,9,.12) 68%);overflow:hidden}
+#collection-scene{z-index:1}
+.lab-index{position:absolute;z-index:2;left:22px;bottom:18px;color:rgba(220,215,235,.42);font-size:10px;letter-spacing:.16em;text-transform:uppercase;pointer-events:none}
+@media(max-width:700px){#form-lab{min-height:680px;padding:76px 18px 48px}.lab-heading{display:block}.lab-note{margin-top:16px}.lab-stage{height:470px;min-height:470px}}
 .grain{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.13;mix-blend-mode:screen;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E")}
 @media(prefers-reduced-motion:reduce){canvas{cursor:default}.fallback:before,.fallback:after{animation:none}}</style>
 </head>
@@ -62,9 +72,14 @@ canvas:active{cursor:grabbing}
 <main id="hero" aria-label="Composition abstraite interactive">
 <canvas id="scene"></canvas><div class="fallback" id="fallback"></div><div class="grain"></div>
 </main>
+<section id="form-lab" aria-label="Réserve de formes et d'expérimentations">
+ <header class="lab-heading"><div><p class="lab-kicker">01 / Réserve visuelle</p><h2>Formes en<br>exploration.</h2></div><p class="lab-note">Une collection d'expérimentations à conserver, déplacer et réutiliser dans la suite du portfolio.</p></header>
+ <div class="lab-stage"><canvas id="collection-scene"></canvas><span class="lab-index">Études de matière — 001 / 003</span></div>
+</section>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 const host=document.querySelector('#hero'),canvas=document.querySelector('#scene');
+const lab=document.querySelector('#form-lab'),labStage=document.querySelector('.lab-stage'),archiveCanvas=document.querySelector('#collection-scene');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})}
@@ -188,6 +203,11 @@ bgPlane.position.set(0,0,-3.2);bgPlane.renderOrder=-10;scene.add(bgPlane);
 const pointer=new THREE.Vector2(),target=new THREE.Vector2();
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
 let hovered=null;
+const archiveScene=new THREE.Scene();
+const archiveCamera=new THREE.PerspectiveCamera(36,labStage.clientWidth/labStage.clientHeight,.1,100);
+archiveCamera.position.set(0,0,13.2);
+const archiveRenderer=new THREE.WebGLRenderer({canvas:archiveCanvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+archiveRenderer.outputColorSpace=THREE.SRGBColorSpace;archiveRenderer.toneMapping=THREE.ACESFilmicToneMapping;archiveRenderer.toneMappingExposure=1.18;
 const vertexShader=`
 uniform float uTime; uniform float uSeed; uniform vec2 uPointer; uniform vec2 uHover; uniform float uHoverAmount;
 varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; varying vec2 vUv;
@@ -253,7 +273,7 @@ function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns
  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
  const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uSeed:{value:seed},uPointer:{value:new THREE.Vector2()},uOpacity:{value:opacity},uTint:{value:new THREE.Color(...tint)},uHover:{value:new THREE.Vector2()},uHoverAmount:{value:0}},vertexShader,fragmentShader,transparent:true,side:THREE.DoubleSide,depthWrite:false});
- const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;mesh.userData.homeY=mesh.position.y;mesh.userData.homeRotZ=mesh.rotation.z;scene.add(mesh);return mesh;
+ const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;mesh.userData.homeY=mesh.position.y;mesh.userData.homeRotZ=mesh.rotation.z;archiveScene.add(mesh);return mesh;
 }
 // Three smaller liquid veils pushed to the outer sides, keeping a wide clear zone for the title.
 const forms=[
@@ -261,24 +281,24 @@ const forms=[
  makeRibbon({seed:2.1,width:.68,opacity:.94,phase:2.4,scale:[.62,.64,1],offset:[5.0,.38,.28],turns:.72,vertical:.82,length:5.2,rotation:.78,tint:[.9,.12,.58]}),
  makeRibbon({seed:4.7,width:.64,opacity:.92,phase:4.3,scale:[.58,.56,1],offset:[-4.45,-2.55,.08],turns:1.02,vertical:.66,length:5.2,rotation:-.08,tint:[.05,.82,.72]})
 ];
-function onPointer(e){const r=canvas.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1))}
-function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));}
+function onPointer(e){const r=archiveCanvas.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1))}
+function setNdc(e){const r=archiveCanvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));}
 function pick(e){
- setNdc(e);raycaster.setFromCamera(ndc,camera);
+ setNdc(e);raycaster.setFromCamera(ndc,archiveCamera);
  const hits=raycaster.intersectObjects(forms,false);
  return hits.length?hits[0]:null;
 }
-canvas.addEventListener('pointermove',e=>{
+archiveCanvas.addEventListener('pointermove',e=>{
  onPointer(e);const hit=pick(e);hovered=hit?hit.object:null;
  if(hit&&hit.object.material.uniforms&&hit.object.material.uniforms.uHover){
   const local=hit.object.worldToLocal(hit.point.clone());
   hit.object.material.uniforms.uHover.value.set(local.x,local.y);
  }
- canvas.style.cursor=hovered?'pointer':'default';
+ archiveCanvas.style.cursor=hovered?'pointer':'default';
 });
-canvas.addEventListener('pointerleave',()=>{target.set(0,0);hovered=null;canvas.style.cursor='default';});
-function resize(){const w=host.clientWidth,h=host.clientHeight;bgUniforms.uAspect.value=w/h;camera.aspect=w/h;camera.position.z=w<700?14.4:11.8;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<700?1.35:1.8))}
-new ResizeObserver(resize).observe(host);
+archiveCanvas.addEventListener('pointerleave',()=>{target.set(0,0);hovered=null;archiveCanvas.style.cursor='default';});
+function resize(){const w=host.clientWidth,h=host.clientHeight;bgUniforms.uAspect.value=w/h;camera.aspect=w/h;camera.position.z=w<700?14.4:11.8;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<700?1.35:1.8));const aw=labStage.clientWidth,ah=labStage.clientHeight;archiveCamera.aspect=aw/ah;archiveCamera.position.z=aw<700?17.5:13.2;archiveCamera.updateProjectionMatrix();archiveRenderer.setSize(aw,ah,false);archiveRenderer.setPixelRatio(Math.min(devicePixelRatio||1,aw<700?1.3:1.7))}
+new ResizeObserver(resize).observe(host);new ResizeObserver(resize).observe(labStage);resize();
 function animate(){
  requestAnimationFrame(animate);const t=clock.getElapsedTime();
  pointer.lerp(target,.035);bgUniforms.uTime.value=reduced?0:t;bgUniforms.uPointer.value.copy(pointer);
@@ -301,7 +321,7 @@ function animate(){
  }
  if(m.material.emissive){const targetGlow=active ? 0.72 : 0.16;m.material.emissiveIntensity+=(targetGlow-m.material.emissiveIntensity)*.12;}
  });
- renderer.render(scene,camera);
+ renderer.render(scene,camera);archiveRenderer.render(archiveScene,archiveCamera);
 }
 animate();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock.getElapsedTime()});
