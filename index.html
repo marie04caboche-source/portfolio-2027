@@ -148,12 +148,11 @@ function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns
  const mat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uSeed:{value:seed},uPointer:{value:new THREE.Vector2()},uOpacity:{value:opacity},uTint:{value:new THREE.Color(...tint)},uHover:{value:new THREE.Vector2()},uHoverAmount:{value:0}},vertexShader,fragmentShader,transparent:true,side:THREE.DoubleSide,depthWrite:false});
  const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;mesh.userData.homeY=mesh.position.y;mesh.userData.homeRotZ=mesh.rotation.z;scene.add(mesh);return mesh;
 }
-// A few continuous, wide liquid folds. Their edges leave the frame on purpose.
-// Three smaller liquid veils, anchored around the perimeter to leave the centre open.
+// Three smaller liquid veils pushed to the outer sides, keeping a wide clear zone for the title.
 const forms=[
- makeRibbon({seed:.4,width:1.22,opacity:.98,phase:.35,scale:[.76,.78,1],offset:[-3.35,.95,.62],turns:.92,vertical:1.0,length:7.9,rotation:-.42,tint:[.1,.38,1]}),
- makeRibbon({seed:2.1,width:.88,opacity:.94,phase:2.4,scale:[.74,.76,1],offset:[3.28,1.0,.28],turns:.72,vertical:.82,length:6.1,rotation:.78,tint:[.9,.12,.58]}),
- makeRibbon({seed:4.7,width:.82,opacity:.92,phase:4.3,scale:[.76,.72,1],offset:[.15,-2.55,.08],turns:1.02,vertical:.66,length:6.9,rotation:-.08,tint:[.05,.82,.72]})
+ makeRibbon({seed:.4,width:.92,opacity:.98,phase:.35,scale:[.62,.65,1],offset:[-5.0,.45,.62],turns:.92,vertical:1.0,length:6.4,rotation:-.42,tint:[.1,.38,1]}),
+ makeRibbon({seed:2.1,width:.68,opacity:.94,phase:2.4,scale:[.62,.64,1],offset:[5.0,.38,.28],turns:.72,vertical:.82,length:5.2,rotation:.78,tint:[.9,.12,.58]}),
+ makeRibbon({seed:4.7,width:.64,opacity:.92,phase:4.3,scale:[.58,.56,1],offset:[-4.45,-2.55,.08],turns:1.02,vertical:.66,length:5.2,rotation:-.08,tint:[.05,.82,.72]})
 ];
 function onPointer(e){const r=canvas.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1))}
 function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));}
