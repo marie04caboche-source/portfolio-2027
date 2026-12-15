@@ -205,22 +205,22 @@ void main(){
  centers[6]=mouse+radial*influence*.18;
  float radii[7];radii[0]=.56;radii[1]=.58;radii[2]=.48;radii[3]=.55;radii[4]=.42;radii[5]=.42;radii[6]=.42+influence*.24;
  for(int i=0;i<7;i++){float dd=length(p-centers[i]);blobs+=radii[i]*radii[i]/(dd*dd+.045);}
- float organic=blobs+field*.42+field2*.16;
+ float micro=fbm(p*13.0+vec2(t*.4,-t*.32));\n float organic=blobs+field*.42+field2*.16+micro*.075;
  float mask=smoothstep(1.0,2.1,organic);
  float rim=smoothstep(.86,1.08,organic)*(1.-smoothstep(1.5,2.25,organic));
  float hue=.58+field*.22+field2*.12+t*.018+p.x*.12;
  hue+=influence*.12;
  vec3 col=palette(hue);
  vec3 inner=palette(hue+.17+field2*.1);
- float veins=sin((field*2.4+field2*.8+blobs*.38)*18.+t*1.7);
- col=mix(col,inner,smoothstep(-.2,.8,veins)*.36);
+ float veins=sin((field*2.4+field2*.8+blobs*.38+micro*.12)*18.+t*1.7);\n float striae=sin((field*4.2+field2*1.7+micro*.24)*42.0+t*2.0);\n float fineLines=smoothstep(.35,.92,striae)*smoothstep(.88,1.35,organic);
+ col=mix(col,inner,smoothstep(-.2,.8,veins)*.36);\n col*=.84+fineLines*.28;\n col+=palette(hue+.22)*fineLines*.12;
  col*=.52+mask*.72;
  col+=palette(hue+.32)*rim*.42;
  // Colored halos soften the edges into the black field.
  float halo=smoothstep(.35,1.15,organic)*(1.-mask);
  col+=palette(hue+.08)*halo*.34;
  col+=palette(hue+.48)*influence*exp(-d*2.4)*.26;
- float grain=(hash21(gl_FragCoord.xy+fract(t*13.))*2.-1.)*.045;
+ float grain=(hash21(gl_FragCoord.xy+fract(t*13.))*2.-1.)*.065;\n float paperGrain=(noise2(gl_FragCoord.xy*.42+vec2(t*3.))*2.-1.)*.025;\n col+=paperGrain;
  col+=grain;
  float vignette=1.-smoothstep(.72,1.55,length(uv))*.52;
  col*=vignette;
@@ -235,9 +235,9 @@ const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THRE
 let hovered=null;
 const archiveScene=new THREE.Scene();
 const archiveBgUniforms={uTime:{value:0},uAspect:{value:labStage.clientWidth/labStage.clientHeight},uPointer:{value:new THREE.Vector2()}};
-const archiveBgMat=new THREE.ShaderMaterial({uniforms:archiveBgUniforms,vertexShader:bgVertex,fragmentShader:archiveBgFragment,depthWrite:false});
+const archiveBgMat=new THREE.ShaderMaterial({uniforms:archiveBgUniforms,vertexShader:bgVertex,fragmentShader:archiveBgFragment,transparent:true,depthWrite:false,depthTest:false});
 const archiveBgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),archiveBgMat);
-archiveBgPlane.position.set(0,0,-3.2);archiveBgPlane.renderOrder=-10;archiveScene.add(archiveBgPlane);
+archiveBgPlane.position.set(0,0,-3.2);archiveBgPlane.renderOrder=-100;archiveScene.add(archiveBgPlane);
 const archiveCamera=new THREE.PerspectiveCamera(36,labStage.clientWidth/labStage.clientHeight,.1,100);
 archiveCamera.position.set(0,0,13.2);
 const archiveRenderer=new THREE.WebGLRenderer({canvas:archiveCanvas,alpha:true,antialias:true,powerPreference:'high-performance'});
