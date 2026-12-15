@@ -237,7 +237,7 @@ void main(){
  col*=vignette;
  gl_FragColor=vec4(col,1.);
 }`;
-const bgMat=new THREE.ShaderMaterial({uniforms:bgUniforms,vertexShader:bgVertex,fragmentShader:bgFragment,depthWrite:false});
+const bgMat=new THREE.ShaderMaterial({uniforms:bgUniforms,vertexShader:bgVertex,fragmentShader:archiveBgFragment,depthWrite:false});
 const bgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),bgMat);
 bgPlane.position.set(0,0,-3.2);bgPlane.renderOrder=-10;scene.add(bgPlane);
 
