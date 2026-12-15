@@ -157,40 +157,59 @@ const forms=[
 ];
 // Rough chrome fragments: vertical, folded metal sheets at the far sides.
 // They drift gently but are intentionally not included in pointer picking.
-function makeMetalFragment({seed,x,y,z,width,height,rotation=0,tint=0x9ca9bf}){
- const rows=34,cols=18,positions=[],indices=[];
+// Sculptural chrome shards: irregular folded masses, not decorative lines.
+function makeChromeSculpture({seed,x,y,z,width,height,rotation=0,tint=0xb9c7d9,variant=0}){
+ const rows=42,cols=24,positions=[],indices=[];
  for(let iy=0;iy<=rows;iy++){
   const v=iy/rows,yy=(v-.5)*height;
-  const taper=.42+.58*Math.pow(Math.sin(Math.PI*v),.55);
+  const envelope=Math.pow(Math.max(.001,Math.sin(Math.PI*v)),.48);
+  const pulse=.62+.28*Math.sin(v*9.3+seed)+.16*Math.sin(v*19.1+seed*1.7);
+  const asym=1+.22*Math.sin(v*5.7+seed);
   for(let ix=0;ix<=cols;ix++){
    const u=ix/cols*2-1;
-   const edge=Math.sin(v*8.2+seed)*.12+Math.sin(v*17.1+seed*2)*.07;
-   const xx=u*width*.5*taper+edge;
-   const crumple=Math.sin(u*8.5+v*12+seed)*.16+Math.cos(u*15-v*9+seed)*.085;
-   const zz=crumple+Math.sin(v*21+u*5+seed)*.08+Math.pow(Math.abs(u),2)*.18;
+   const edgeNoise=.11*Math.sin(v*17+seed+u*3)+.055*Math.cos(v*31-seed*1.4);
+   const shoulder=1+.18*Math.sin(u*5.2+v*8+seed);
+   const half=width*.5*envelope*pulse*asym*shoulder;
+   const xx=u*half+edgeNoise+Math.sin(v*6.2+seed)*.22;
+   const crease=Math.sin(u*7.5+v*13+seed)*.22+Math.cos(u*13-v*8+seed)*.13;
+   const ridge=Math.exp(-Math.pow((u-.28*Math.sin(v*5+seed))/.18,2))*.34;
+   const fold=Math.sin(v*12+u*4+seed)*.18+Math.cos(v*23-u*9+seed)*.1;
+   const zz=crease+ridge+fold+Math.pow(Math.abs(u),2)*.24;
    positions.push(xx,yy,zz);
-   if(iy<rows&&ix<cols){const a=iy*(cols+1)+ix,b=a+cols+1;indices.push(a,b,a+1,b,b+1,a+1);}
+   if(iy<rows&&ix<cols){
+    const a=iy*(cols+1)+ix,b=a+cols+1;
+    if((ix+iy+variant)%2===0)indices.push(a,b,a+1,b,b+1,a+1);
+    else indices.push(a,b,b+1,a,a+1,b+1);
+   }
   }
  }
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geo.setIndex(indices);geo.computeVertexNormals();
- const mat=new THREE.MeshPhysicalMaterial({color:tint,metalness:.78,roughness:.24,clearcoat:1,clearcoatRoughness:.16,side:THREE.DoubleSide});
+ const mat=new THREE.MeshPhysicalMaterial({
+  color:tint,metalness:.96,roughness:.16,clearcoat:1,clearcoatRoughness:.08,
+  reflectivity:1,side:THREE.DoubleSide,flatShading:true
+ });
  const mesh=new THREE.Mesh(geo,mat);
  mesh.position.set(x,y,z);mesh.rotation.z=rotation;
- mesh.userData.floatHome=mesh.position.clone();mesh.userData.floatRotation=rotation;mesh.userData.seed=seed;
+ mesh.rotation.y=variant===0?-.18:.2;
+ mesh.userData.floatHome=mesh.position.clone();
+ mesh.userData.floatRotation=rotation;
+ mesh.userData.seed=seed;
  scene.add(mesh);return mesh;
 }
 const metalFragments=[
- makeMetalFragment({seed:2.3,x:-5.15,y:.1,z:-1.8,width:1.2,height:4.9,rotation:-.13,tint:0x9eacc2}),
- makeMetalFragment({seed:5.7,x:5.25,y:-.25,z:-2.0,width:1.0,height:4.5,rotation:.16,tint:0xb8a9c8}),
- makeMetalFragment({seed:8.1,x:-4.65,y:-2.15,z:-2.25,width:.72,height:2.6,rotation:.22,tint:0x7d9cae}),
- makeMetalFragment({seed:11.4,x:4.75,y:2.15,z:-2.3,width:.78,height:2.9,rotation:-.2,tint:0x9b8cb9})
+ makeChromeSculpture({seed:2.3,x:-5.05,y:.05,z:-1.85,width:2.45,height:5.7,rotation:-.12,tint:0xc2ccda,variant:0}),
+ makeChromeSculpture({seed:5.7,x:5.05,y:-.05,z:-2.0,width:2.25,height:5.45,rotation:.14,tint:0xb8b3cb,variant:1}),
+ makeChromeSculpture({seed:8.1,x:-4.7,y:-2.15,z:-2.2,width:1.35,height:2.8,rotation:.3,tint:0x879db9,variant:1}),
+ makeChromeSculpture({seed:11.4,x:4.7,y:2.05,z:-2.3,width:1.3,height:2.9,rotation:-.25,tint:0xaaa0c4,variant:0})
 ];
 const light=new THREE.AmbientLight(0xffffff,1.1);scene.add(light);
-const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,6,8);scene.add(key);
-const fill=new THREE.DirectionalLight(0xc9dfff,1.25);fill.position.set(5,-3,5);scene.add(fill);
-const rim=new THREE.DirectionalLight(0xffd9eb,1.0);rim.position.set(0,4,-5);scene.add(rim);
+const key=new THREE.DirectionalLight(0xffffff,3.8);key.position.set(-5,5,7);scene.add(key);
+const fill=new THREE.DirectionalLight(0xdce9ff,2.1);fill.position.set(5,-2,6);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffd9f5,1.8);rim.position.set(0,5,-4);scene.add(rim);
+const hardLight=new THREE.DirectionalLight(0xffffff,2.6);hardLight.position.set(7,4,2);scene.add(hardLight);
+const coolLight=new THREE.DirectionalLight(0x5b8dff,1.3);coolLight.position.set(-7,-3,1);scene.add(coolLight);
 function onPointer(e){const r=canvas.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1))}
 function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));}
 function pick(e){
