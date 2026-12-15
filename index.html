@@ -80,8 +80,7 @@ camera.position.set(0,0,11.8);
 const clock=new THREE.Clock();
 const pointer=new THREE.Vector2(),target=new THREE.Vector2();
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
-const hitPoint=new THREE.Vector3(),dragOffset=new THREE.Vector3(),worldPoint=new THREE.Vector3();
-let dragged=null,dragPointerId=null,hovered=null;
+let hovered=null;
 const vertexShader=`
 uniform float uTime; uniform float uSeed; uniform vec2 uPointer; uniform vec2 uHover; uniform float uHoverAmount;
 varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; varying vec2 vUv;
@@ -150,66 +149,12 @@ function makeRibbon({seed,width,opacity,phase,scale=[1,1,1],offset=[0,0,0],turns
  const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...scale);mesh.position.set(...offset);mesh.rotation.z=rotation;mesh.userData.phase=phase;mesh.userData.seed=seed;mesh.userData.homeY=mesh.position.y;mesh.userData.homeRotZ=mesh.rotation.z;scene.add(mesh);return mesh;
 }
 // A few continuous, wide liquid folds. Their edges leave the frame on purpose.
+// Three smaller liquid veils, anchored around the perimeter to leave the centre open.
 const forms=[
- makeRibbon({seed:.4,width:1.38,opacity:.98,phase:.35,scale:[1.02,1.05,1],offset:[-1.75,.05,.62],turns:.92,vertical:1.0,length:7.9,rotation:-.48,tint:[.1,.38,1]}),
- makeRibbon({seed:2.1,width:.96,opacity:.94,phase:2.4,scale:[.96,1.0,1],offset:[2.05,1.25,.28],turns:.72,vertical:.82,length:6.1,rotation:.92,tint:[.9,.12,.58]}),
- makeRibbon({seed:4.7,width:.88,opacity:.92,phase:4.3,scale:[1.02,.98,1],offset:[.8,-1.65,.08],turns:1.02,vertical:.66,length:6.9,rotation:-.72,tint:[.05,.82,.72]})
+ makeRibbon({seed:.4,width:1.22,opacity:.98,phase:.35,scale:[.76,.78,1],offset:[-3.35,.95,.62],turns:.92,vertical:1.0,length:7.9,rotation:-.42,tint:[.1,.38,1]}),
+ makeRibbon({seed:2.1,width:.88,opacity:.94,phase:2.4,scale:[.74,.76,1],offset:[3.28,1.0,.28],turns:.72,vertical:.82,length:6.1,rotation:.78,tint:[.9,.12,.58]}),
+ makeRibbon({seed:4.7,width:.82,opacity:.92,phase:4.3,scale:[.76,.72,1],offset:[.15,-2.55,.08],turns:1.02,vertical:.66,length:6.9,rotation:-.08,tint:[.05,.82,.72]})
 ];
-// Rough chrome fragments: vertical, folded metal sheets at the far sides.
-// They drift gently but are intentionally not included in pointer picking.
-// Sculptural chrome shards: irregular folded masses, not decorative lines.
-function makeChromeSculpture({seed,x,y,z,width,height,rotation=0,tint=0xb9c7d9,variant=0}){
- const rows=42,cols=24,positions=[],indices=[];
- for(let iy=0;iy<=rows;iy++){
-  const v=iy/rows,yy=(v-.5)*height;
-  const envelope=Math.pow(Math.max(.001,Math.sin(Math.PI*v)),.48);
-  const pulse=.62+.28*Math.sin(v*9.3+seed)+.16*Math.sin(v*19.1+seed*1.7);
-  const asym=1+.22*Math.sin(v*5.7+seed);
-  for(let ix=0;ix<=cols;ix++){
-   const u=ix/cols*2-1;
-   const edgeNoise=.11*Math.sin(v*17+seed+u*3)+.055*Math.cos(v*31-seed*1.4);
-   const shoulder=1+.18*Math.sin(u*5.2+v*8+seed);
-   const half=width*.5*envelope*pulse*asym*shoulder;
-   const xx=u*half+edgeNoise+Math.sin(v*6.2+seed)*.22;
-   const crease=Math.sin(u*7.5+v*13+seed)*.22+Math.cos(u*13-v*8+seed)*.13;
-   const ridge=Math.exp(-Math.pow((u-.28*Math.sin(v*5+seed))/.18,2))*.34;
-   const fold=Math.sin(v*12+u*4+seed)*.18+Math.cos(v*23-u*9+seed)*.1;
-   const zz=crease+ridge+fold+Math.pow(Math.abs(u),2)*.24;
-   positions.push(xx,yy,zz);
-   if(iy<rows&&ix<cols){
-    const a=iy*(cols+1)+ix,b=a+cols+1;
-    if((ix+iy+variant)%2===0)indices.push(a,b,a+1,b,b+1,a+1);
-    else indices.push(a,b,b+1,a,a+1,b+1);
-   }
-  }
- }
- const geo=new THREE.BufferGeometry();
- geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geo.setIndex(indices);geo.computeVertexNormals();
- const mat=new THREE.MeshPhysicalMaterial({
-  color:tint,metalness:.96,roughness:.16,clearcoat:1,clearcoatRoughness:.08,
-  reflectivity:1,side:THREE.DoubleSide,flatShading:true
- });
- const mesh=new THREE.Mesh(geo,mat);
- mesh.position.set(x,y,z);mesh.rotation.z=rotation;
- mesh.rotation.y=variant===0?-.18:.2;
- mesh.userData.floatHome=mesh.position.clone();
- mesh.userData.floatRotation=rotation;
- mesh.userData.seed=seed;
- scene.add(mesh);return mesh;
-}
-const metalFragments=[
- makeChromeSculpture({seed:2.3,x:-5.05,y:.05,z:-1.85,width:2.45,height:5.7,rotation:-.12,tint:0xc2ccda,variant:0}),
- makeChromeSculpture({seed:5.7,x:5.05,y:-.05,z:-2.0,width:2.25,height:5.45,rotation:.14,tint:0xb8b3cb,variant:1}),
- makeChromeSculpture({seed:8.1,x:-4.7,y:-2.15,z:-2.2,width:1.35,height:2.8,rotation:.3,tint:0x879db9,variant:1}),
- makeChromeSculpture({seed:11.4,x:4.7,y:2.05,z:-2.3,width:1.3,height:2.9,rotation:-.25,tint:0xaaa0c4,variant:0})
-];
-const light=new THREE.AmbientLight(0xffffff,1.1);scene.add(light);
-const key=new THREE.DirectionalLight(0xffffff,3.8);key.position.set(-5,5,7);scene.add(key);
-const fill=new THREE.DirectionalLight(0xdce9ff,2.1);fill.position.set(5,-2,6);scene.add(fill);
-const rim=new THREE.DirectionalLight(0xffd9f5,1.8);rim.position.set(0,5,-4);scene.add(rim);
-const hardLight=new THREE.DirectionalLight(0xffffff,2.6);hardLight.position.set(7,4,2);scene.add(hardLight);
-const coolLight=new THREE.DirectionalLight(0x5b8dff,1.3);coolLight.position.set(-7,-3,1);scene.add(coolLight);
 function onPointer(e){const r=canvas.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1))}
 function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));}
 function pick(e){
@@ -217,30 +162,15 @@ function pick(e){
  const hits=raycaster.intersectObjects(forms,false);
  return hits.length?hits[0]:null;
 }
-canvas.addEventListener('pointerdown',e=>{
- const hit=pick(e);if(!hit)return;
- dragged=hit.object;dragPointerId=e.pointerId;canvas.setPointerCapture(e.pointerId);
- dragPlane.set(new THREE.Vector3(0,0,1),-hit.point.z);
- raycaster.ray.intersectPlane(dragPlane,worldPoint);
- dragOffset.copy(dragged.position).sub(worldPoint);
- dragged.userData.dragScale=dragged.scale.clone();
-});
 canvas.addEventListener('pointermove',e=>{
  onPointer(e);const hit=pick(e);hovered=hit?hit.object:null;
- if(hit&&hit.object.material.uniforms&&hit.object.material.uniforms.uHover){const local=hit.object.worldToLocal(hit.point.clone());hit.object.material.uniforms.uHover.value.set(local.x,local.y);}
- if(dragged&&e.pointerId===dragPointerId){
-  raycaster.ray.intersectPlane(dragPlane,worldPoint);
-  dragged.position.copy(worldPoint.add(dragOffset));
+ if(hit&&hit.object.material.uniforms&&hit.object.material.uniforms.uHover){
+  const local=hit.object.worldToLocal(hit.point.clone());
+  hit.object.material.uniforms.uHover.value.set(local.x,local.y);
  }
- canvas.style.cursor=dragged?'grabbing':hovered?'grab':'default';
+ canvas.style.cursor=hovered?'pointer':'default';
 });
-function release(e){
- if(dragged&&(!e||e.pointerId===dragPointerId)){dragged.userData.homeY=dragged.position.y;dragged.userData.homeRotZ=dragged.rotation.z;dragged=null;dragPointerId=null;}
-}
-canvas.addEventListener('pointerup',release);
-canvas.addEventListener('pointercancel',release);
-canvas.addEventListener('lostpointercapture',release);
-canvas.addEventListener('pointerleave',()=>{if(!dragged){target.set(0,0);hovered=null;canvas.style.cursor='default';}});
+canvas.addEventListener('pointerleave',()=>{target.set(0,0);hovered=null;canvas.style.cursor='default';});
 function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.position.z=w<700?14.4:11.8;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<700?1.35:1.8))}
 new ResizeObserver(resize).observe(host);
 function animate(){
@@ -249,26 +179,17 @@ function animate(){
  camera.position.x+=(pointer.x*.28-camera.position.x)*.018;
  camera.position.y+=(pointer.y*.18-camera.position.y)*.018;
  camera.lookAt(0,0,0);
- metalFragments.forEach((m,i)=>{
-  if(!reduced){
-   const p=m.userData.floatHome,seed=m.userData.seed;
-   m.position.x=p.x+Math.sin(t*.16+seed)*.12;
-   m.position.y=p.y+Math.cos(t*.19+seed*1.3)*.17;
-   m.rotation.z=m.userData.floatRotation+Math.sin(t*.12+seed)*.018;
-   m.rotation.y=Math.sin(t*.14+seed)*.035;
-  }
- });
  forms.forEach((m,i)=>{
  if(m.material.uniforms){
   m.material.uniforms.uTime.value=reduced?0:t;
   m.material.uniforms.uPointer.value.copy(pointer);
-  if(m.material.uniforms.uHoverAmount){const goal=m===hovered||m===dragged?1:0;m.material.uniforms.uHoverAmount.value+=(goal-m.material.uniforms.uHoverAmount.value)*.16;}
+  if(m.material.uniforms.uHoverAmount){const goal=m===hovered?1:0;m.material.uniforms.uHoverAmount.value+=(goal-m.material.uniforms.uHoverAmount.value)*.16;}
  }
- const active=m===dragged||m===hovered;
+ const active=m===hovered;
  const base=m.userData.baseScale||(m.userData.baseScale=m.scale.clone());
- const factor=m===dragged?1.18:active?1.12:1;
+ const factor=active?1.07:1;
  m.scale.lerp(base.clone().multiplyScalar(factor),.12);
- if(m!==dragged){
+ {
   m.rotation.z+=((m.userData.homeRotZ||0)+(reduced?0:Math.sin(t*.12+m.userData.phase)*.025+(active ? 0.12 : 0))-m.rotation.z)*.045;
   m.position.y+=((m.userData.homeY||0)+(reduced?0:Math.sin(t*.16+m.userData.phase)*.055)-m.position.y)*.025;
  }
