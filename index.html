@@ -77,7 +77,60 @@ renderer.toneMappingExposure=1.18;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(33,host.clientWidth/host.clientHeight,.1,100);
 camera.position.set(0,0,11.8);
+
 const clock=new THREE.Clock();
+// Procedural liquid-gradient background: fine flowing striations, warped neon fields,
+// and a deliberately darker central zone reserved for the portfolio title.
+const bgUniforms={uTime:{value:0},uAspect:{value:host.clientWidth/host.clientHeight},uPointer:{value:new THREE.Vector2()}};
+const bgVertex=`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const bgFragment=`
+uniform float uTime;uniform float uAspect;uniform vec2 uPointer;varying vec2 vUv;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+ vec2 p=(vUv-.5)*vec2(uAspect,1.0);
+ float t=uTime*.10;
+ vec2 drift=uPointer*.035;
+ vec2 q=p;
+ q.x+=.22*sin(p.y*3.1+t)+.11*cos(p.x*2.0-p.y*2.4-t*.7);
+ q.y+=.20*sin(p.x*2.5-t*.8)+.10*cos(p.y*3.4+p.x*1.6+t*.55);
+ q+=drift;
+ float field=sin(q.x*3.0+sin(q.y*3.8+t)*1.25)+.62*cos(q.y*4.4-q.x*1.7+t*.7);
+ field+=.28*sin(q.x*6.2+q.y*2.3-t);
+ float bands=.5+.5*sin(field*2.2+q.x*1.6);
+ float contour=sin(field*18.0+q.x*2.2);
+ float fine=sin((q.x*33.0+q.y*11.0+field*9.0)+t*.6);
+ float threads=smoothstep(.70,.98,fine)*.34+smoothstep(.88,.995,contour)*.22;
+ vec3 ink=vec3(.008,.009,.025);
+ vec3 navy=vec3(.012,.035,.12);
+ vec3 blue=vec3(.015,.22,.68);
+ vec3 cyan=vec3(.02,.72,.92);
+ vec3 violet=vec3(.25,.025,.62);
+ vec3 pink=vec3(.92,.018,.34);
+ vec3 orange=vec3(1.0,.19,.025);
+ vec3 amber=vec3(1.0,.68,.045);
+ float warm=smoothstep(-.15,.85,field+.30*sin(q.x*1.3));
+ vec3 col=mix(navy,blue,smoothstep(-.65,.45,field));
+ col=mix(col,cyan,smoothstep(.48,.98,field)*.55);
+ col=mix(col,violet,smoothstep(-.45,.65,cos(field*1.4+q.y*1.2))*.72);
+ col=mix(col,pink,smoothstep(.38,.9,warm)*.76);
+ col=mix(col,orange,smoothstep(.58,.98,warm)*.78);
+ col=mix(col,amber,smoothstep(.82,1.0,warm)*.7);
+ col=mix(ink,col,.30+.70*smoothstep(-.9,.9,field));
+ // Fine, directional luminous threads echo the ribbed references.
+ col+=threads*mix(vec3(.02,.35,.72),vec3(1.0,.22,.12),.5+.5*sin(field*2.0));
+ // Keep the central title area legible without making it a flat black cut-out.
+ float center=exp(-pow(p.x/.92,4.0)-pow(p.y/.62,4.0));
+ col=mix(col,vec3(.008,.008,.022),center*.82);
+ float edge= smoothstep(.25,1.15,length(p));
+ col*=1.0-edge*.42;
+ float grain=(hash(gl_FragCoord.xy+uTime)-.5)*.025;
+ col+=grain;
+ gl_FragColor=vec4(col,1.0);
+}`;
+const bgMat=new THREE.ShaderMaterial({uniforms:bgUniforms,vertexShader:bgVertex,fragmentShader:bgFragment,depthWrite:false});
+const bgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),bgMat);
+bgPlane.position.set(0,0,-3.2);bgPlane.renderOrder=-10;scene.add(bgPlane);
+
 const pointer=new THREE.Vector2(),target=new THREE.Vector2();
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
 let hovered=null;
@@ -170,11 +223,11 @@ canvas.addEventListener('pointermove',e=>{
  canvas.style.cursor=hovered?'pointer':'default';
 });
 canvas.addEventListener('pointerleave',()=>{target.set(0,0);hovered=null;canvas.style.cursor='default';});
-function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.position.z=w<700?14.4:11.8;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<700?1.35:1.8))}
+function resize(){const w=host.clientWidth,h=host.clientHeight;bgUniforms.uAspect.value=w/h;camera.aspect=w/h;camera.position.z=w<700?14.4:11.8;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<700?1.35:1.8))}
 new ResizeObserver(resize).observe(host);
 function animate(){
  requestAnimationFrame(animate);const t=clock.getElapsedTime();
- pointer.lerp(target,.035);
+ pointer.lerp(target,.035);bgUniforms.uTime.value=reduced?0:t;bgUniforms.uPointer.value.copy(pointer);
  camera.position.x+=(pointer.x*.28-camera.position.x)*.018;
  camera.position.y+=(pointer.y*.18-camera.position.y)*.018;
  camera.lookAt(0,0,0);
