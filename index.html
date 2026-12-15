@@ -96,7 +96,9 @@ camera.position.set(0,0,11.8);
 const clock=new THREE.Clock();
 // Procedural liquid-gradient background: fine flowing striations, warped neon fields,
 // and a deliberately darker central zone reserved for the portfolio title.
-const bgUniforms={uTime:{value:0},uAspect:{value:host.clientWidth/host.clientHeight},uPointer:{value:new THREE.Vector2()}};\nhost.addEventListener('pointermove',e=>{const r=host.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));});\nhost.addEventListener('pointerleave',()=>target.set(0,0));
+const bgUniforms={uTime:{value:0},uAspect:{value:host.clientWidth/host.clientHeight},uPointer:{value:new THREE.Vector2()}};
+host.addEventListener('pointermove',e=>{const r=host.getBoundingClientRect();target.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));});
+host.addEventListener('pointerleave',()=>target.set(0,0));
 const bgVertex=`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 const archiveBgFragment=`
 uniform float uTime;uniform float uAspect;uniform vec2 uPointer;varying vec2 vUv;
@@ -232,7 +234,7 @@ void main(){
  float vignette=1.-smoothstep(.72,1.55,length(uv))*.52;
  col*=vignette;
  gl_FragColor=vec4(col,1.);
-}
+}`;
 const bgMat=new THREE.ShaderMaterial({uniforms:bgUniforms,vertexShader:bgVertex,fragmentShader:bgFragment,depthWrite:false});
 const bgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),bgMat);
 bgPlane.position.set(0,0,-3.2);bgPlane.renderOrder=-10;scene.add(bgPlane);
@@ -240,7 +242,8 @@ bgPlane.position.set(0,0,-3.2);bgPlane.renderOrder=-10;scene.add(bgPlane);
 const pointer=new THREE.Vector2(),target=new THREE.Vector2();
 const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
 let hovered=null;
-const archiveScene=new THREE.Scene();\nconst archiveBgScene=new THREE.Scene();
+const archiveScene=new THREE.Scene();
+const archiveBgScene=new THREE.Scene();
 const archiveBgUniforms={uTime:{value:0},uAspect:{value:labStage.clientWidth/labStage.clientHeight},uPointer:{value:new THREE.Vector2()}};
 const archiveBgMat=new THREE.ShaderMaterial({uniforms:archiveBgUniforms,vertexShader:bgVertex,fragmentShader:archiveBgFragment,transparent:true,depthWrite:false,depthTest:false});
 const archiveBgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),archiveBgMat);
