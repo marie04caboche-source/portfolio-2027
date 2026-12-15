@@ -92,75 +92,94 @@ float noise2(vec2 p){
             mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);
 }
 float fbm(vec2 p){
- float v=0.0,a=.5;
- mat2 m=mat2(1.62,-1.18,1.18,1.62);
+ float v=0.0,a=.5;mat2 m=mat2(1.62,-1.18,1.18,1.62);
  for(int i=0;i<5;i++){v+=a*(noise2(p)*2.0-1.0);p=m*p+vec2(7.1,3.7);a*=.5;}
  return v;
 }
-float folds(vec2 p,float t){
- // Two-stage domain warping breaks the regular wave pattern into irregular, flowing folds.
- vec2 a=vec2(fbm(p*1.35+vec2(0.,t*.11)),fbm(p*1.35+vec2(5.2,-t*.09)));
- vec2 b=vec2(fbm(p*2.15+a*1.55+vec2(2.4,t*.08)),fbm(p*2.15+a*1.55+vec2(8.7,-t*.07)));
- vec2 w=p+a*.62+b*.23;
- float broad=fbm(w*1.42+vec2(t*.035,-t*.025));
- float curl=fbm(vec2(w.x*1.15+w.y*.72,w.y*1.7-w.x*.48)+b*.42);
- float crease=sin(w.x*2.35+w.y*1.05+fbm(w*2.8)*1.8);
- return broad*.78+curl*.34+crease*.105;
+// Static sculpting field: irregular folds, but no flowing coordinate animation.
+float materialHeight(vec2 p){
+ float n1=fbm(p*1.35+vec2(1.7,-2.4));
+ float n2=fbm(p*2.7+vec2(6.1,3.2));
+ float n3=fbm(p*5.2+vec2(-4.3,8.1));
+ vec2 warp=vec2(fbm(p*1.55+vec2(2.2,5.1)),fbm(p*1.55+vec2(8.4,-3.7)));
+ vec2 q=p+warp*.30;
+ // Broad creases create the impression of a bent, tensioned sheet.
+ float broad=fbm(q*1.7)*.62+fbm(q*3.1+vec2(2.5))* .22;
+ float crease=sin(q.x*2.7+q.y*1.25+n1*2.3+n2*.8);
+ float fineBend=sin(q.x*5.1-q.y*2.0+n3*2.0);
+ return broad+crease*.105+fineBend*.025+n3*.035;
 }
 void main(){
  vec2 p=(vUv-.5)*vec2(uAspect,1.0);
- float t=uTime*.075;
- p+=uPointer*.018;
- // The field is a warped, sculpted surface rather than a set of parallel waves.
- float h=folds(p,t);
- float hFine=folds(p*1.48+vec2(2.1,-3.4),t*.72);
- float relief=h+hFine*.16;
- // Contour filaments follow the folds. Their spacing varies subtly with the surface.
- float phase=relief*105.0+fbm(p*3.1)*5.5;
- float fw=max(fwidth(phase),.012);
- float filament=1.0-smoothstep(.04+fw,.16+fw,abs(fract(phase/6.28318)*6.28318-3.14159));
- float secondaryPhase=relief*52.0+hFine*13.0;
- float secondary=1.0-smoothstep(.06+fw,.24+fw,abs(fract(secondaryPhase/6.28318)*6.28318-3.14159));
- // Uneven filament brightness creates clusters, gaps and layered depth.
- float clusters=.45+.55*smoothstep(-.45,.55,fbm(p*2.6+vec2(4.3,1.7)));
- filament*=clusters;
- secondary*=.28;
- float ridge=pow(max(0.0,1.0-abs(h*1.8)),2.0);
- float shadow=smoothstep(-.55,.55,h);
+ // Pointer bends the material very slightly, like pressure on a flexible surface.
+ vec2 press=uPointer*.035;
+ p+=press;
+ float t=uTime;
+ float h=materialHeight(p);
+ float hFine=materialHeight(p*1.24+vec2(3.1,-1.8));
+ // Closely spaced anisotropic grooves run along the warped folds, not straight across the screen.
+ vec2 warp=vec2(fbm(p*1.55+vec2(2.2,5.1)),fbm(p*1.55+vec2(8.4,-3.7)));
+ vec2 q=p+warp*.30;
+ float groovePhase=q.x*94.0+q.y*24.0+h*19.0+hFine*4.0;
+ float grooveWave=sin(groovePhase);
+ float grooveWidth=mix(.055,.19,.5+.5*fbm(p*3.6+vec2(7.)));
+ float grooves=1.0-smoothstep(grooveWidth,grooveWidth+.11,abs(grooveWave));
+ float secondaryPhase=q.x*47.0-q.y*13.0+h*11.0;
+ float secondary=1.0-smoothstep(.08,.27,abs(sin(secondaryPhase)));
+ float variation=.48+.52*smoothstep(-.5,.55,fbm(p*2.2+vec2(4.8,-2.)));
+ grooves*=variation;
+ // The height gradient is treated as a real surface normal for grazing reflections.
+ float eps=.0025;
+ float hx=materialHeight(p+vec2(eps,0.))-materialHeight(p-vec2(eps,0.));
+ float hy=materialHeight(p+vec2(0.,eps))-materialHeight(p-vec2(0.,eps));
+ float gx=hx/(2.0*eps),gy=hy/(2.0*eps);
+ float lineRelief=cos(groovePhase)*.018;
+ vec3 N=normalize(vec3(-(gx+lineRelief*94.0)*.62,-(gy+lineRelief*24.0)*.62,1.0));
+ vec3 V=vec3(0.,0.,1.);
+ // Two broad moving softboxes create traveling highlights, like light sliding across satin metal.
+ vec2 lightA=vec2(-.52+.22*sin(t*.19),.30+.13*cos(t*.16));
+ vec2 lightB=vec2(.48+.18*cos(t*.14),-.28+.16*sin(t*.17));
+ vec2 dA=p-lightA,dB=p-lightB;
+ float spotA=exp(-dot(dA,dA)*2.6);
+ float spotB=exp(-dot(dB,dB)*3.8);
+ vec3 LA=normalize(vec3(-.48,.68,.78));
+ vec3 LB=normalize(vec3(.72,-.34,.62));
+ float diffuse=.20+.80*max(dot(N,LA),0.0);
+ float specA=pow(max(dot(reflect(-LA,N),V),0.0),52.0)*spotA;
+ float specB=pow(max(dot(reflect(-LB,N),V),0.0),76.0)*spotB;
+ float rim=pow(1.0-max(dot(N,V),0.0),2.6);
  vec3 black=vec3(.003,.004,.009);
- vec3 copper=vec3(.92,.20,.045);
- vec3 ember=vec3(1.0,.39,.12);
- vec3 gold=vec3(1.0,.57,.23);
- vec3 electricBlue=vec3(.015,.39,.72);
- vec3 deepBlue=vec3(.012,.13,.29);
- vec3 violet=vec3(.34,.035,.37);
- // Color zones drift with the warped surface, not with straight screen-space gradients.
- float warm=smoothstep(-.48,.38,fbm(p*1.05+vec2(1.8,-.4))+h*.42);
- float blueZone=smoothstep(.02,.72,fbm(p*1.25+vec2(-3.2,2.7))-h*.28);
- float purpleZone=smoothstep(.12,.78,fbm(p*1.4+vec2(7.4,-1.2))+h*.22);
- vec3 palette=mix(black,deepBlue,blueZone*.9);
- palette=mix(palette,electricBlue,blueZone*.54);
- palette=mix(palette,violet,purpleZone*.62);
- palette=mix(palette,copper,warm*.82);
- palette=mix(palette,ember,smoothstep(.18,.8,h)*warm*.62);
- palette=mix(palette,gold,smoothstep(.48,.92,h)*warm*.32);
- // Simulated grazing light: bright ridges, dark troughs and soft reflected color.
- float dx=dFdx(relief),dy=dFdy(relief);
- vec3 normal=normalize(vec3(-dx*95.0,-dy*95.0,1.0));
- vec3 light=normalize(vec3(-.48,.72,.72));
- float diffuse=.28+.72*max(dot(normal,light),0.0);
- float spec=pow(max(dot(reflect(-light,normal),vec3(0.,0.,1.)),0.0),18.0);
- vec3 color=black+palette*(.16+filament*.95+secondary*.48)*diffuse;
- color+=palette*spec*.22;
- color+=mix(electricBlue,copper, warm)*filament*.12;
- // A restrained central shadow keeps the future title readable, while the texture continues through it.
- float center=exp(-pow(p.x/.94,4.0)-pow(p.y/.66,4.0));
- color=mix(color,black,center*.54);
- float vignette=1.0-smoothstep(.55,1.65,length(p))*.34;
- color*=vignette;
- float grain=(hash21(gl_FragCoord.xy+fract(t*17.))*2.0-1.0)*.012;
- color+=grain;
- gl_FragColor=vec4(color,1.0);
+ vec3 copper=vec3(.82,.19,.055);
+ vec3 orange=vec3(1.0,.34,.12);
+ vec3 bronze=vec3(.25,.075,.035);
+ vec3 petrol=vec3(.012,.19,.31);
+ vec3 cyan=vec3(.035,.39,.62);
+ vec3 violet=vec3(.24,.025,.27);
+ float colorField=fbm(q*1.05+vec2(1.1,-.8))+h*.22;
+ float warm=smoothstep(-.30,.52,colorField);
+ float cool=smoothstep(.10,.72,fbm(q*1.2+vec2(-4.2,3.1))-h*.18);
+ vec3 base=mix(black,bronze,warm*.42);
+ base=mix(base,petrol,cool*.55);
+ base=mix(base,copper,warm*.58);
+ base=mix(base,violet,smoothstep(.15,.72,fbm(q*1.6+vec2(8.1,-2.2)))*.32);
+ // Grooves are dark at their base, with thin metallic edges rather than glowing neon lines.
+ float ridgeLight=smoothstep(-.35,.78,grooveWave);
+ vec3 material=base*(.52+diffuse*.55);
+ material*=.66+ridgeLight*.48;
+ material+=mix(petrol,orange,warm)*grooves*.20;
+ material+=mix(cyan,orange,warm)*secondary*.07;
+ // Specular highlights are narrow and localized; they move independently from the texture.
+ material+=vec3(1.0,.70,.48)*specA*.82;
+ material+=vec3(.30,.58,.82)*specB*.52;
+ material+=base*rim*.22;
+ // Very fine micrograin keeps the surface tactile instead of perfectly digital.
+ float grain=(hash21(gl_FragCoord.xy)-.5)*.018;
+ material+=grain;
+ float center=exp(-pow(p.x/.98,4.0)-pow(p.y/.68,4.0));
+ material=mix(material,black,center*.52);
+ float vignette=1.0-smoothstep(.58,1.7,length(p))*.32;
+ material*=vignette;
+ gl_FragColor=vec4(material,1.0);
 }`;
 const bgMat=new THREE.ShaderMaterial({uniforms:bgUniforms,vertexShader:bgVertex,fragmentShader:bgFragment,depthWrite:false});
 const bgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),bgMat);
