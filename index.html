@@ -159,68 +159,37 @@ void main(){
 const bgFragment=`uniform float uTime;uniform float uAspect;uniform vec2 uPointer;varying vec2 vUv;
 float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.62,-1.18,1.18,1.62);for(int i=0;i<5;i++){v+=a*(noise2(p)*2.-1.);p=m*p+vec2(4.7,2.9);a*=.5;}return v;}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*(noise2(p)*2.-1.);p=mat2(1.62,-1.18,1.18,1.62)*p+vec2(4.7,2.9);a*=.5;}return v;}
+float band(float x,float width){float d=abs(fract(x/6.28318)*6.28318-3.14159);return 1.-smoothstep(width,width+.16,d);}
 void main(){
- vec2 uv=(vUv-.5)*vec2(uAspect,1.);float t=uTime*.065;vec2 mouse=uPointer*vec2(uAspect*.5,.5);vec2 p=uv;
- float pull=exp(-dot(p-mouse,p-mouse)*2.8);p+=normalize(p-mouse+vec2(.0001))*pull*.035*sin(t*1.7+length(p-mouse)*3.2);
- vec2 warp=vec2(fbm(p*1.05+vec2(t*.08,1.7)),fbm(p*1.05+vec2(5.1,-t*.06)));
- vec2 warp2=vec2(fbm(p*1.8+warp*.9+vec2(2.4,-t*.05)),fbm(p*1.8+warp*.9+vec2(8.1,t*.045)));
- vec2 q=p+warp*.56+warp2*.22;float broad=fbm(q*.95+vec2(t*.025,-t*.02));
- float flow=fbm(vec2(q.x*.9+q.y*.72,q.y*1.42-q.x*.38)+warp2*.34);float field=broad*.72+flow*.48;
- float phase=q.x*1.7+q.y*1.05+field*2.7+fbm(q*2.1)*.9;
- float wave=sin(phase*2.7+fbm(q*2.7)*1.25),fine=sin(phase*7.2+fbm(q*4.2)*1.5);
- float folds=smoothstep(.12,.92,wave),fineFold=smoothstep(.38,.96,fine);
- float warm=smoothstep(-.5,.36,fbm(q*.92+vec2(1.7,-.8))+field*.24);
- float blue=smoothstep(-.18,.58,fbm(q*1.02+vec2(-3.4,2.2))-field*.22);
- float violet=smoothstep(.02,.7,fbm(q*1.16+vec2(7.1,-1.5))+field*.18);
- vec3 ink=vec3(.004,.006,.016),navy=vec3(.012,.035,.105),blueDeep=vec3(.018,.19,.42),cyan=vec3(.015,.42,.58);
- vec3 violetTone=vec3(.22,.045,.32),rose=vec3(.62,.065,.25),coral=vec3(.88,.20,.09);
- vec3 color=mix(ink,navy,blue*.95);color=mix(color,blueDeep,blue*.48);
- color=mix(color,cyan,smoothstep(.38,.88,fbm(q*1.18+vec2(-2.2,3.1)))*.38);
- color=mix(color,violetTone,violet*.58);color=mix(color,rose,warm*.43);color=mix(color,coral,warm*smoothstep(.16,.76,field)*.38);
- color*=.68+folds*.28+fineFold*.07+pow(max(wave,0.),2.2)*.10;
- color+=mix(vec3(.012,.20,.34),vec3(.76,.15,.08),warm)*pow(max(wave,0.),4.)*.11;
- float contour=1.-smoothstep(.035,.15,abs(fract(phase*.92/6.28318)*6.28318-3.14159));
- color+=mix(vec3(.012,.12,.22),vec3(.22,.045,.10),warm)*contour*.075;
- float center=exp(-pow(p.x/.98,4.)-pow(p.y/.60,4.));color=mix(color,ink,center*.76);
- float edge=1.-smoothstep(.52,1.72,length(uv));color*=.72+edge*.28;
- color+=(hash21(gl_FragCoord.xy+fract(t*17.))*2.-1.)*.012;color*=1.18;gl_FragColor=vec4(color,1.);
+ vec2 uv=(vUv-.5)*vec2(uAspect,1.);float t=uTime*.10;vec2 mouse=uPointer*vec2(uAspect*.5,.5);vec2 p=uv;
+ float pull=exp(-dot(p-mouse,p-mouse)*2.4);p+=normalize(p-mouse+vec2(.0001))*pull*.055*sin(t*1.4+length(p-mouse)*3.);
+ vec2 warp=vec2(fbm(p*1.15+vec2(t*.10,2.)),fbm(p*1.15+vec2(5.,-t*.075)));
+ vec2 warp2=vec2(fbm(p*2.35+warp*.9+vec2(1.8,-t*.08)),fbm(p*2.35+warp*.9+vec2(7.2,t*.06)));
+ vec2 q=p+warp*.58+warp2*.22;float n=fbm(q*2.7+vec2(t*.12,-t*.08));
+ float flow=q.x*.92+q.y*.58+fbm(q*1.25)*2.8+fbm(q*2.2)*.75;
+ float flow2=q.x*1.45-q.y*.78+fbm(q*1.5+vec2(3.4,1.))*2.2;
+ float f1=flow*5.2+t*.42,f2=flow2*4.1-t*.27;
+ float ribbons=band(f1,.42),ribbons2=band(f2,.30)*.62;
+ float edge1=band(f1,.075),edge2=band(f2,.055),inner=band(f1,.23);
+ float broad=max(ribbons,ribbons2),edge=max(edge1,edge2);
+ float iridescence=fbm(q*3.8+vec2(t*.2,1.))+q.y*.18+sin(flow*2.3)*.18;
+ vec3 cyan=vec3(.015,.72,.92),blue=vec3(.035,.22,1.),violet=vec3(.38,.12,.95),magenta=vec3(.82,.12,.62),gold=vec3(1.,.66,.25),white=vec3(.82,.96,1.);
+ float hue=fract(iridescence*.34+.53+sin(flow2*1.7)*.09);
+ vec3 col=mix(blue,cyan,smoothstep(.05,.52,hue));col=mix(col,violet,smoothstep(.30,.62,hue)*.82);
+ col=mix(col,magenta,smoothstep(.52,.78,hue)*.9);col=mix(col,gold,smoothstep(.76,.98,hue)*.9);
+ float light=smoothstep(-.55,.65,fbm(q*2.1+vec2(2.,-1.))+sin(flow*1.8)*.22);
+ vec3 ribbonColor=mix(col,white,pow(light,5.)*.72);
+ float body=broad*(.24+.76*light);vec3 color=ribbonColor*body*.92;
+ color+=white*edge*(.55+.45*light);color+=col*inner*.22;
+ float fineLine=band(f1*2.05+fbm(q*7.)*.65,.10);color+=mix(cyan,white,light)*fineLine*broad*.22;
+ float grain=hash21(floor(vUv*vec2(1450.,900.))+floor(t*3.));
+ float spray=step(.965,grain)*smoothstep(.10,.72,fbm(q*5.5+vec2(4.,2.)))*broad;color+=mix(violet,white,light)*spray*.78;
+ float sparkle=step(.992,hash21(floor(vUv*vec2(920.,620.))+17.))*broad;color+=white*sparkle*.8;
+ float center=exp(-pow(p.x/.92,4.)-pow(p.y/.53,4.));color*=1.-center*.985;
+ float vignette=1.-smoothstep(.72,1.8,length(uv))*.42;color*=vignette;color+=vec3(.0015,.002,.006);
+ gl_FragColor=vec4(color,1.);
 }`
-const bgMat=new THREE.ShaderMaterial({uniforms:bgUniforms,vertexShader:bgVertex,fragmentShader:bgFragment,depthWrite:false});
-const bgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),bgMat);
-bgPlane.position.set(0,0,-3.2);bgPlane.renderOrder=-10;scene.add(bgPlane);
-
-const pointer=new THREE.Vector2(),target=new THREE.Vector2();
-const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
-let hovered=null;
-const archiveScene=new THREE.Scene();
-const archiveBgScene=new THREE.Scene();
-const archiveBgUniforms={uTime:{value:0},uAspect:{value:labStage.clientWidth/labStage.clientHeight},uPointer:{value:new THREE.Vector2()}};
-const archiveBgMat=new THREE.ShaderMaterial({uniforms:archiveBgUniforms,vertexShader:bgVertex,fragmentShader:archiveBgFragment,transparent:false,depthWrite:false,depthTest:false,toneMapped:false});
-const archiveBgPlane=new THREE.Mesh(new THREE.PlaneGeometry(42,26),archiveBgMat);
-archiveBgPlane.position.set(0,0,-3.2);archiveBgPlane.renderOrder=-100;archiveBgScene.add(archiveBgPlane);
-const archiveCamera=new THREE.PerspectiveCamera(36,labStage.clientWidth/labStage.clientHeight,.1,100);
-archiveCamera.position.set(0,0,13.2);
-const archiveRenderer=new THREE.WebGLRenderer({canvas:archiveCanvas,alpha:true,antialias:true,powerPreference:'high-performance'});
-archiveRenderer.outputColorSpace=THREE.SRGBColorSpace;archiveRenderer.toneMapping=THREE.ACESFilmicToneMapping;archiveRenderer.toneMappingExposure=1.18;
-const vertexShader=`
-uniform float uTime; uniform float uSeed; uniform vec2 uPointer; uniform vec2 uHover; uniform float uHoverAmount;
-varying vec3 vNormal; varying vec3 vView; varying vec3 vPos; varying vec2 vUv;
-void main(){
- vec3 p=position;
- float t=uTime*.22+uSeed;
- float wave=sin(p.x*1.35+t+p.y*.55)*.12+cos(p.y*1.8-t*.8)*.075;
- vec2 delta=p.xy-uHover;
- float d=length(delta);
- float fall=exp(-d*d*.72)*uHoverAmount;
- float ripple=sin(d*8.5-uTime*5.2)*fall;
- p.xy+=normalize(delta+vec2(.0001))*(-.62*fall+ripple*.16);
- p.z+=wave+fall*(.95+ripple*.55);
- p.y+=sin(p.x*.65+t*.7)*.055;
- vec4 mv=modelViewMatrix*vec4(p,1.0);
- vNormal=normalize(normalMatrix*normal);vView=-mv.xyz;vPos=p;vUv=uv;
- gl_Position=projectionMatrix*mv;
-}`;
 const fragmentShader=`
 uniform float uTime;uniform float uSeed;uniform float uOpacity;uniform vec3 uTint;uniform float uHoverAmount;
 varying vec3 vNormal;varying vec3 vView;varying vec3 vPos;varying vec2 vUv;
